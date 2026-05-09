@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ecodrip — Smart Watering System</title>
+
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%232d6e35'/><rect width='64' height='64' rx='16' fill='url(%23g)'/><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%234ab459'/><stop offset='1' stop-color='%232d6e35'/></linearGradient></defs><text y='46' x='32' text-anchor='middle' font-size='36'>🌿</text></svg>">
+
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --bg: #060f08; --bg2: #091209; --surface: #0d1f10; --surface2: #111f14; --surface3: #162219;
+  --border: rgba(74,180,89,0.12); --border2: rgba(74,180,89,0.22);
+  --green: #4ab459; --green2: #3da34f; --green-bright: #6dda80; --green-dim: rgba(74,180,89,0.07); --green-glow: rgba(74,180,89,0.25);
+  --teal: #2dd4c4; --teal-dim: rgba(45,212,196,0.12); --amber: #f0a500; --amber-dim: rgba(240,165,0,0.12);
+  --red: #e05454; --red-dim: rgba(224,84,84,0.1); --violet: #8b7cf8; --violet-dim: rgba(139,124,248,0.1);
+  --text: #c8e8cc; --text2: rgba(200,232,204,0.65); --text3: rgba(200,232,204,0.35);
+  --radius: 18px; --radius-sm: 11px; --radius-xs: 7px;
+  --font: 'Outfit', sans-serif; --font-display: 'Syne', sans-serif; --font-mono: 'JetBrains Mono', monospace;
+  --shadow: 0 20px 60px rgba(0,0,0,0.5); --glow: 0 0 40px rgba(74,180,89,0.18);
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; line-height: 1.5; }
+body::before { content:''; position:fixed; inset:0; z-index:0; pointer-events:none; opacity:.025; background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); background-size:128px 128px; }
+.orb { position:fixed; border-radius:50%; pointer-events:none; z-index:0; filter:blur(80px); opacity:.12; }
+.orb1 { width:500px; height:500px; background:radial-gradient(circle,#4ab459,transparent); top:-150px; left:-100px; animation:orbFloat1 20s ease-in-out infinite; }
+.orb2 { width:350px; height:350px; background:radial-gradient(circle,#2dd4c4,transparent); bottom:100px; right:-80px; animation:orbFloat2 25s ease-in-out infinite; opacity:.08; }
+.orb3 { width:280px; height:280px; background:radial-gradient(circle,#8b7cf8,transparent); top:40%; left:50%; animation:orbFloat3 18s ease-in-out infinite; opacity:.06; }
+@keyframes orbFloat1 { 0%,100%{transform:translate(0,0) scale(1);}  33%{transform:translate(60px,40px) scale(1.05);}  66%{transform:translate(-30px,70px) scale(.95);} }
+@keyframes orbFloat2 { 0%,100%{transform:translate(0,0);} 50%{transform:translate(-50px,-30px);} }
+@keyframes orbFloat3 { 0%,100%{transform:translate(-50%,-50%) scale(1);} 50%{transform:translate(-50%,-50%) scale(1.15);} }
+#bgCanvas { position:fixed; inset:0; z-index:0; pointer-events:none; opacity:.35; }
+.hidden { display:none !important; }
+@keyframes fadeUp  { from{opacity:0;transform:translateY(20px);}   to{opacity:1;transform:translateY(0);} }
+@keyframes fadeIn  { from{opacity:0;} to{opacity:1;} }
+@keyframes pulse   { 0%,100%{opacity:1;} 50%{opacity:.35;} }
+@keyframes spin    { to{transform:rotate(360deg);} }
+@keyframes ripple  { 0%{transform:scale(0);opacity:.6;} 100%{transform:scale(4);opacity:0;} }
+@keyframes dropFall{ 0%{transform:translateY(-8px);opacity:0;} 40%{opacity:1;} 100%{transform:translateY(44px);opacity:0;} }
+@keyframes pumpPulse{ 0%,100%{transform:scale(1);opacity:.5;} 50%{transform:scale(1.12);opacity:.1;} }
+@keyframes shimmer { 0%{background-position:-200% 0;} 100%{background-position:200% 0;} }
+@keyframes breathe { 0%,100%{box-shadow:0 0 20px rgba(74,180,89,.2);} 50%{box-shadow:0 0 40px rgba(74,180,89,.45);} }
+@keyframes slideRight { from{transform:translateX(-100%);} to{transform:translateX(0);} }
+@keyframes cardEntrance{ from{opacity:0;transform:translateY(30px) scale(.97);} to{opacity:1;transform:translateY(0) scale(1);} }
+
+/* ════ LOGIN ════ */
+#loginPage { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; padding:20px; background:var(--bg); }
+.login-card { position:relative; width:100%; max-width:430px; background:var(--surface); border:1px solid var(--border2); border-radius:28px; padding:48px 40px; box-shadow:var(--shadow),var(--glow); overflow:hidden; animation:fadeUp .7s cubic-bezier(.22,1,.36,1) forwards; }
+.login-card::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; background:linear-gradient(90deg,transparent 0%,var(--green) 30%,var(--teal) 70%,transparent 100%); }
+.login-card::after  { content:''; position:absolute; top:-100px; right:-100px; width:300px; height:300px; background:radial-gradient(circle,rgba(74,180,89,.06) 0%,transparent 70%); pointer-events:none; }
+.login-logo { text-align:center; margin-bottom:36px; }
+.logo-svg-wrap { display:inline-flex; align-items:center; justify-content:center; width:72px; height:72px; background:linear-gradient(145deg,#1a4020,#2d6e35); border-radius:22px; margin-bottom:16px; position:relative; box-shadow:0 12px 30px rgba(74,180,89,.4),inset 0 1px 0 rgba(255,255,255,.1); animation:breathe 4s ease-in-out infinite; }
+.logo-svg-wrap svg { width:40px; height:40px; }
+.login-logo h1 { font-family:var(--font-display); font-size:30px; font-weight:800; background:linear-gradient(135deg,var(--text) 0%,var(--green-bright) 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; letter-spacing:-.5px; }
+.login-logo p { font-size:13px; color:var(--text3); margin-top:4px; font-weight:400; }
+.version-tag { display:inline-block; font-family:var(--font-mono); font-size:9px; background:var(--green-dim); border:1px solid var(--border); color:var(--green); border-radius:4px; padding:2px 6px; margin-top:6px; letter-spacing:.05em; }
+.form-group { margin-bottom:16px; }
+.form-group label { display:block; font-size:11px; font-weight:600; color:var(--text3); text-transform:uppercase; letter-spacing:1px; margin-bottom:7px; }
+.input-wrap { position:relative; display:flex; align-items:center; }
+.input-icon { position:absolute; left:14px; font-size:14px; pointer-events:none; opacity:.5; }
+.form-group input { width:100%; background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius-sm); padding:13px 16px 13px 40px; color:var(--text); font-family:var(--font); font-size:14px; outline:none; transition:border-color .25s,box-shadow .25s,background .25s; }
+.form-group input:focus { border-color:var(--green); background:rgba(74,180,89,.04); box-shadow:0 0 0 3px rgba(74,180,89,.1); }
+.form-group input::placeholder { color:var(--text3); }
+.btn-login { width:100%; padding:15px; background:linear-gradient(135deg,#1f5c26 0%,#3da34f 50%,#4ab459 100%); border:none; border-radius:var(--radius-sm); color:#fff; font-family:var(--font-display); font-size:15px; font-weight:700; cursor:pointer; position:relative; overflow:hidden; transition:transform .2s,box-shadow .2s; margin-top:10px; letter-spacing:.03em; box-shadow:0 6px 24px rgba(74,180,89,.3); }
+.btn-login::before { content:''; position:absolute; inset:0; background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.12) 50%,transparent 100%); background-size:200% 100%; animation:shimmer 2.5s ease infinite; }
+.btn-login:hover { transform:translateY(-2px); box-shadow:0 10px 32px rgba(74,180,89,.45); }
+.btn-login:active { transform:scale(.99); }
+.btn-login .ripple-el { position:absolute; border-radius:50%; background:rgba(255,255,255,.25); animation:ripple .6s ease-out forwards; pointer-events:none; }
+.login-hint { text-align:center; margin-top:18px; font-size:12px; color:var(--text3); padding:12px; background:var(--green-dim); border-radius:8px; border:1px solid var(--border); font-family:var(--font-mono); line-height:1.8; }
+.login-hint strong { color:var(--green); }
+.login-error { background:rgba(224,84,84,.08); border:1px solid rgba(224,84,84,.25); color:#e08080; border-radius:8px; padding:10px 14px; font-size:13px; margin-bottom:14px; display:none; animation:fadeUp .3s ease; }
+.auth-switch { text-align:center; margin-top:18px; font-size:13px; color:var(--text2); }
+.auth-switch a { color:var(--green); text-decoration:none; font-weight:600; border-bottom:1px solid transparent; transition:border-color .2s; }
+.auth-switch a:hover { border-bottom-color:var(--green); }
+
+/* ════ DASHBOARD ════ */
+#dashboard { position:relative; z-index:1; min-height:100vh; display:flex; flex-direction:column; }
+.header { display:flex; align-items:center; justify-content:space-between; padding:0 28px; height:68px; background:rgba(6,15,8,.75); backdrop-filter:blur(20px) saturate(1.5); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:50; }
+.header::after { content:''; position:absolute; bottom:0; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent 0%,var(--green) 30%,var(--teal) 60%,transparent 100%); background-size:200% 100%; animation:shimmer 4s linear infinite; opacity:.6; }
+.header-brand { display:flex; align-items:center; gap:12px; }
+.header-icon { width:42px; height:42px; background:linear-gradient(145deg,#1a4020,#3da34f); border-radius:13px; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 16px rgba(74,180,89,.3); flex-shrink:0; }
+.header-icon svg { width:22px; height:22px; }
+.header-brand h2 { font-family:var(--font-display); font-size:20px; font-weight:800; letter-spacing:-.3px; background:linear-gradient(135deg,var(--text) 0%,var(--green-bright) 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+.header-brand span { display:block; font-size:10.5px; color:var(--text3); font-weight:400; -webkit-text-fill-color:var(--text3); letter-spacing:.03em; }
+.header-right { display:flex; align-items:center; gap:10px; }
+.status-pill { display:flex; align-items:center; gap:7px; background:var(--teal-dim); border:1px solid rgba(45,212,196,.22); border-radius:20px; padding:7px 14px; font-size:12px; font-weight:600; color:var(--teal); font-family:var(--font-mono); letter-spacing:.02em; }
+.status-dot { width:7px; height:7px; border-radius:50%; background:var(--teal); box-shadow:0 0 8px var(--teal); animation:pulse 2s ease-in-out infinite; }
+.btn-logout { background:rgba(224,84,84,.08); border:1px solid rgba(224,84,84,.2); color:#d07070; border-radius:var(--radius-xs); padding:7px 14px; font-family:var(--font); font-size:12px; font-weight:500; cursor:pointer; transition:all .2s; }
+.btn-logout:hover { background:rgba(224,84,84,.15); color:#e08080; }
+.btn-blynk { background:var(--green-dim); border:1px solid var(--border); color:var(--green); border-radius:var(--radius-xs); padding:7px 14px; font-family:var(--font-mono); font-size:11px; cursor:pointer; transition:all .2s; display:flex; align-items:center; gap:6px; letter-spacing:.02em; }
+.btn-blynk:hover { background:rgba(74,180,89,.14); border-color:var(--border2); }
+.btn-calib { background:rgba(240,165,0,.08); border:1px solid rgba(240,165,0,.2); color:var(--amber); border-radius:var(--radius-xs); padding:7px 14px; font-family:var(--font-mono); font-size:11px; cursor:pointer; transition:all .2s; display:flex; align-items:center; gap:6px; letter-spacing:.02em; }
+.btn-calib:hover { background:rgba(240,165,0,.14); border-color:rgba(240,165,0,.35); }
+
+.main { flex:1; padding:28px 28px 60px; max-width:1320px; margin:0 auto; width:100%; }
+.welcome-bar { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:24px; flex-wrap:wrap; gap:12px; animation:fadeUp .5s ease both; }
+.welcome-bar h3 { font-family:var(--font-display); font-size:26px; font-weight:800; letter-spacing:-.5px; }
+.welcome-bar p { font-size:13px; color:var(--text3); margin-top:3px; font-weight:300; }
+.time-block { display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
+#currentTime { font-family:var(--font-mono); font-size:13px; color:var(--green); background:var(--green-dim); border:1px solid var(--border); border-radius:8px; padding:8px 14px; letter-spacing:.05em; }
+.uptime-badge { font-family:var(--font-mono); font-size:10px; color:var(--text3); padding:3px 10px; background:var(--surface2); border:1px solid var(--border); border-radius:5px; }
+
+.blynk-banner { background:linear-gradient(135deg,rgba(74,180,89,.06),rgba(45,212,196,.04)); border:1px solid var(--border); border-radius:var(--radius); padding:16px 20px; margin-bottom:24px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; animation:fadeUp .5s .1s ease both; position:relative; overflow:hidden; }
+.blynk-banner::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; background:linear-gradient(to bottom,var(--green),var(--teal)); border-radius:0 2px 2px 0; }
+.blynk-label { font-size:11px; color:var(--text3); font-weight:600; text-transform:uppercase; letter-spacing:.8px; white-space:nowrap; font-family:var(--font-mono); }
+.blynk-banner input { flex:1; min-width:180px; background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:9px 14px; color:var(--text); font-family:var(--font-mono); font-size:12px; outline:none; transition:border-color .2s; }
+.blynk-banner input:focus { border-color:var(--green); }
+.blynk-banner button { background:linear-gradient(135deg,var(--green2),var(--green)); border:none; border-radius:8px; color:#fff; padding:9px 18px; font-family:var(--font); font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; transition:opacity .2s,transform .2s; box-shadow:0 4px 12px rgba(74,180,89,.25); }
+.blynk-banner button:hover { opacity:.88; transform:translateY(-1px); }
+.blynk-status-text { font-size:11px; font-family:var(--font-mono); padding:5px 10px; border-radius:6px; font-weight:500; white-space:nowrap; }
+.blynk-status-text.ok  { background:rgba(74,180,89,.12); color:var(--green); border:1px solid rgba(74,180,89,.2); }
+.blynk-status-text.err { background:rgba(224,84,84,.1); color:#e08080; border:1px solid rgba(224,84,84,.2); }
+
+/* ════ GRID ════ */
+.grid { display:grid; gap:18px; grid-template-columns:repeat(12,1fr); }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:22px; position:relative; overflow:hidden; transition:border-color .3s,transform .3s,box-shadow .3s; }
+.card:hover { border-color:var(--border2); transform:translateY(-3px); box-shadow:0 12px 40px rgba(0,0,0,.3),0 0 30px rgba(74,180,89,.07); }
+.card-inner-glow { position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at 10% 10%,rgba(74,180,89,.04) 0%,transparent 60%); }
+.card-label { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:1.2px; color:var(--text3); margin-bottom:18px; display:flex; align-items:center; gap:8px; font-family:var(--font-mono); }
+.card-label .dot { width:6px; height:6px; border-radius:50%; flex-shrink:0; }
+.card:nth-child(1){animation:cardEntrance .5s .15s ease both;} .card:nth-child(2){animation:cardEntrance .5s .22s ease both;}
+.card:nth-child(3){animation:cardEntrance .5s .29s ease both;} .card:nth-child(4){animation:cardEntrance .5s .36s ease both;}
+.card:nth-child(5){animation:cardEntrance .5s .43s ease both;} .card:nth-child(6){animation:cardEntrance .5s .50s ease both;}
+.card:nth-child(7){animation:cardEntrance .5s .57s ease both;} .card:nth-child(8){animation:cardEntrance .5s .64s ease both;}
+
+/* pump */
+.pump-card { grid-column:span 4; background:linear-gradient(145deg,#0d1f10,#111f14); border-color:rgba(74,180,89,.18); }
+.pump-card::before { content:''; position:absolute; bottom:0; left:0; right:0; height:3px; background:linear-gradient(90deg,var(--green),transparent); border-radius:0 0 var(--radius) var(--radius); }
+@media(max-width:900px){.pump-card{grid-column:span 6;}} @media(max-width:600px){.pump-card{grid-column:span 12;}}
+.pump-toggle-wrapper { display:flex; flex-direction:column; align-items:center; gap:22px; padding:6px 0; }
+.pump-outer-ring { position:relative; width:132px; height:132px; }
+.pump-ring-svg { position:absolute; inset:-10px; width:calc(100% + 20px); height:calc(100% + 20px); animation:spin 12s linear infinite; }
+.pump-ring-svg circle { fill:none; stroke:rgba(74,180,89,.15); stroke-width:1; stroke-dasharray:4 10; }
+.pump-ring-svg.off{opacity:0;transition:opacity .5s;} .pump-ring-svg.on{opacity:1;transition:opacity .5s;}
+.pump-btn { width:132px; height:132px; border-radius:50%; border:2px solid rgba(74,180,89,.2); background:var(--surface2); cursor:pointer; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:4px; transition:all .35s cubic-bezier(.22,1,.36,1); position:relative; font-family:var(--font); }
+.pump-btn::before { content:''; position:absolute; inset:-10px; border-radius:50%; border:2px solid transparent; transition:all .5s; }
+.pump-btn.on { background:rgba(74,180,89,.12); border-color:var(--green); box-shadow:0 0 0 0 rgba(74,180,89,.3),0 0 50px rgba(74,180,89,.25),inset 0 0 30px rgba(74,180,89,.08); animation:breathe 2.5s ease-in-out infinite; }
+.pump-btn.on::before { border-color:rgba(74,180,89,.15); animation:pumpPulse 2.5s ease-in-out infinite; }
+.pump-icon-svg { width:36px; height:36px; }
+.pump-status-label { font-family:var(--font-mono); font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:1.5px; color:var(--text3); transition:color .3s; }
+.pump-btn.on .pump-status-label { color:var(--green); }
+.pump-wave { width:80px; height:20px; position:relative; overflow:hidden; opacity:0; transition:opacity .5s; }
+.pump-wave.active { opacity:1; }
+.pump-wave svg { position:absolute; top:0; left:-100%; width:300%; animation:slideRight 2s linear infinite; }
+.water-drops { position:absolute; bottom:-28px; left:50%; transform:translateX(-50%); display:flex; gap:8px; pointer-events:none; }
+.drop { width:5px; height:10px; border-radius:50% 50% 50% 50% / 40% 40% 60% 60%; background:var(--teal); opacity:0; animation:dropFall 1.4s ease-in-out infinite; }
+.pump-btn.on ~ .water-drops .drop { opacity:1; }
+.drop:nth-child(2){animation-delay:.47s;} .drop:nth-child(3){animation-delay:.94s;}
+.pump-hint-text { font-size:11px; color:var(--text3); text-align:center; font-weight:300; }
+
+/* mode */
+.mode-card { grid-column:span 4; }
+@media(max-width:900px){.mode-card{grid-column:span 6;}} @media(max-width:600px){.mode-card{grid-column:span 12;}}
+.mode-toggle { display:flex; background:var(--surface2); border-radius:12px; border:1px solid var(--border); padding:4px; gap:4px; }
+.mode-btn { flex:1; padding:13px 10px; border:none; border-radius:9px; font-family:var(--font); font-size:13px; font-weight:600; cursor:pointer; transition:all .25s; color:var(--text3); background:transparent; display:flex; align-items:center; justify-content:center; gap:7px; }
+.mode-btn.active { background:linear-gradient(135deg,#1f5c26,#3da34f); color:#fff; box-shadow:0 4px 18px rgba(74,180,89,.3); }
+.mode-info { margin-top:16px; padding:14px; background:var(--green-dim); border:1px solid var(--border); border-radius:10px; font-size:12.5px; color:var(--text2); line-height:1.7; }
+.mode-info strong { color:var(--green); font-weight:700; }
+.threshold-row { display:flex; gap:10px; margin-top:12px; }
+.threshold-chip { flex:1; padding:10px 8px; border-radius:8px; text-align:center; cursor:pointer; transition:all .2s; }
+.threshold-chip:hover { transform:translateY(-1px); }
+.threshold-chip .tc-label { font-size:9px; text-transform:uppercase; letter-spacing:.8px; color:var(--text3); font-family:var(--font-mono); }
+.threshold-chip .tc-val { font-family:var(--font-mono); font-size:20px; font-weight:500; margin-top:4px; }
+.tc-on { background:rgba(224,84,84,.08); border:1px solid rgba(224,84,84,.2); } .tc-on .tc-val { color:var(--red); }
+.tc-off { background:rgba(45,212,196,.08); border:1px solid rgba(45,212,196,.2); } .tc-off .tc-val { color:var(--teal); }
+.tc-temp { background:rgba(240,165,0,.08); border:1px solid rgba(240,165,0,.2); } .tc-temp .tc-val { color:var(--amber); }
+.tc-edit-hint { font-size:9px; color:var(--text3); margin-top:3px; font-family:var(--font-mono); opacity:.6; }
+
+/* moisture */
+.moisture-card { grid-column:span 4; }
+@media(max-width:900px){.moisture-card{grid-column:span 12;}} @media(max-width:600px){.moisture-card{grid-column:span 12;}}
+.gauge-wrap { display:flex; flex-direction:column; align-items:center; gap:14px; }
+.gauge-svg { width:160px; height:100px; overflow:visible; }
+.gauge-track { fill:none; stroke:var(--surface3); stroke-width:14; stroke-linecap:round; }
+.gauge-fill  { fill:none; stroke-width:14; stroke-linecap:round; transition:stroke-dashoffset 1.2s cubic-bezier(.22,1,.36,1),stroke .5s; }
+.gauge-meta { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; width:100%; }
+.gauge-meta-item { text-align:center; padding:8px 6px; background:var(--surface2); border:1px solid var(--border); border-radius:8px; }
+.gauge-meta-item .gm-label { font-size:9px; color:var(--text3); text-transform:uppercase; letter-spacing:.8px; font-family:var(--font-mono); }
+.gauge-meta-item .gm-val { font-family:var(--font-mono); font-size:16px; font-weight:500; margin-top:3px; }
+
+/* temp & hum */
+.temp-card { grid-column:span 3; } .hum-card { grid-column:span 3; }
+@media(max-width:1024px){.temp-card,.hum-card{grid-column:span 6;}}
+@media(max-width:600px){.temp-card,.hum-card{grid-column:span 6;}}
+@media(max-width:400px){.temp-card,.hum-card{grid-column:span 12;}}
+.metric-big { font-family:var(--font-mono); font-size:52px; font-weight:500; line-height:1; margin:14px 0 6px; display:flex; align-items:baseline; gap:4px; }
+.metric-big .unit { font-size:18px; color:var(--text3); font-weight:400; }
+.sensor-label { display:inline-flex; align-items:center; gap:5px; font-size:10px; font-family:var(--font-mono); color:var(--text3); background:var(--surface2); border:1px solid var(--border); padding:3px 8px; border-radius:4px; letter-spacing:.05em; margin-bottom:12px; }
+.sensor-dot { width:5px; height:5px; border-radius:50%; }
+.spark-bar { display:flex; gap:3px; align-items:flex-end; height:36px; margin-top:14px; }
+.spark-segment { flex:1; border-radius:2px 2px 0 0; background:var(--surface3); transition:height .6s ease,background .4s; min-height:4px; }
+
+/* chart */
+.history-card { grid-column:span 6; }
+@media(max-width:768px){.history-card{grid-column:span 12;}}
+.chart-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+.chart-pill { font-size:10px; font-family:var(--font-mono); color:var(--green); background:var(--green-dim); border:1px solid var(--border); border-radius:5px; padding:3px 8px; letter-spacing:.04em; }
+.chart-area { height:140px; position:relative; }
+.chart-area canvas { width:100% !important; height:100% !important; }
+
+/* log */
+.log-card { grid-column:span 6; }
+@media(max-width:768px){.log-card{grid-column:span 12;}}
+.log-list { max-height:152px; overflow-y:auto; padding-right:4px; }
+.log-list::-webkit-scrollbar { width:3px; }
+.log-list::-webkit-scrollbar-thumb { background:var(--border2); border-radius:2px; }
+.log-item { display:flex; align-items:flex-start; gap:10px; padding:8px 0; border-bottom:1px solid rgba(74,180,89,.05); font-size:11.5px; animation:fadeUp .25s ease; }
+.log-item:last-child { border-bottom:none; }
+.log-time { color:var(--text3); font-family:var(--font-mono); white-space:nowrap; font-size:10.5px; flex-shrink:0; }
+.log-dot { width:6px; height:6px; border-radius:50%; margin-top:3px; flex-shrink:0; }
+.log-dot.green{background:var(--green);box-shadow:0 0 6px var(--green-glow);}
+.log-dot.teal{background:var(--teal);} .log-dot.amber{background:var(--amber);} .log-dot.red{background:var(--red);}
+.log-text { color:var(--text2); line-height:1.5; }
+
+/* stat mini */
+.stat-mini { grid-column:span 3; }
+@media(max-width:900px){.stat-mini{grid-column:span 6;}} @media(max-width:500px){.stat-mini{grid-column:span 12;}}
+.stat-mini-inner { display:flex; align-items:center; gap:14px; }
+.stat-icon { width:44px; height:44px; border-radius:13px; display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0; }
+.stat-icon.g{background:rgba(74,180,89,.12);border:1px solid rgba(74,180,89,.2);}
+.stat-icon.t{background:rgba(45,212,196,.1);border:1px solid rgba(45,212,196,.18);}
+.stat-icon.a{background:rgba(240,165,0,.1);border:1px solid rgba(240,165,0,.18);}
+.stat-icon.v{background:rgba(139,124,248,.1);border:1px solid rgba(139,124,248,.18);}
+.stat-text { flex:1; }
+.stat-val { font-family:var(--font-mono); font-size:24px; font-weight:500; line-height:1; }
+.stat-desc { font-size:11px; color:var(--text3); margin-top:3px; }
+.stat-trend { font-size:10px; font-family:var(--font-mono); padding:2px 6px; border-radius:4px; display:inline-block; margin-top:4px; }
+.stat-trend.up{color:var(--green);background:var(--green-dim);}
+.stat-trend.dn{color:var(--red);background:var(--red-dim);}
+.stat-trend.nt{color:var(--text3);background:var(--surface2);}
+
+/* ════ CALIBRATION CARD (SIMPLIFIED) ════ */
+.calib-card { grid-column:span 12; background:linear-gradient(145deg,#0e1c14,#111f14); border-color:rgba(240,165,0,.18); position:relative; }
+.calib-card::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; background:linear-gradient(90deg,var(--amber),var(--green),transparent); border-radius:var(--radius) var(--radius) 0 0; }
+.calib-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:24px; align-items:start; }
+@media(max-width:1024px){.calib-grid{grid-template-columns:1fr 1fr;}}
+@media(max-width:600px){.calib-grid{grid-template-columns:1fr;}}
+.calib-section { display:flex; flex-direction:column; gap:12px; }
+.calib-section-title { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:1px; font-family:var(--font-mono); color:var(--text3); display:flex; align-items:center; gap:6px; }
+.calib-slider-wrap { display:flex; flex-direction:column; gap:8px; }
+.calib-slider-header { display:flex; justify-content:space-between; align-items:center; }
+.calib-slider-label { font-size:12px; color:var(--text2); font-weight:500; }
+.calib-slider-val { font-family:var(--font-mono); font-size:18px; font-weight:500; padding:3px 10px; border-radius:7px; min-width:58px; text-align:center; transition:all .25s; }
+.calib-slider-val.dry    { color:var(--red);   background:rgba(224,84,84,.1);  border:1px solid rgba(224,84,84,.2); }
+.calib-slider-val.wet    { color:var(--teal);  background:rgba(45,212,196,.1); border:1px solid rgba(45,212,196,.2); }
+.calib-slider-val.temp-hi{ color:var(--amber); background:rgba(240,165,0,.1);  border:1px solid rgba(240,165,0,.25); }
+.calib-warn-msg { font-size:11px; font-family:var(--font-mono); color:var(--amber); background:rgba(240,165,0,.08); border:1px solid rgba(240,165,0,.2); border-radius:7px; padding:7px 11px; display:none; animation:fadeUp .2s ease; }
+.calib-warn-msg.show { display:block; }
+.calib-preview { display:flex; flex-direction:column; gap:10px; }
+.calib-bar-wrap { position:relative; height:28px; background:var(--surface3); border-radius:8px; overflow:hidden; }
+.calib-bar-fill { height:100%; border-radius:8px; transition:width .7s cubic-bezier(.22,1,.36,1),background .4s; }
+.calib-bar-marker { position:absolute; top:0; bottom:0; width:2px; background:currentColor; transition:left .3s ease; }
+.calib-bar-marker::after { content:attr(data-label); position:absolute; top:-18px; left:50%; transform:translateX(-50%); font-family:var(--font-mono); font-size:9px; white-space:nowrap; background:var(--surface2); border:1px solid var(--border); padding:1px 5px; border-radius:3px; }
+.calib-bar-marker.dry-m{color:var(--red);} .calib-bar-marker.wet-m{color:var(--teal);}
+.calib-zone-labels { display:flex; justify-content:space-between; font-size:9px; font-family:var(--font-mono); color:var(--text3); padding:0 2px; }
+.calib-status-block { padding:12px 14px; border-radius:10px; display:flex; flex-direction:column; gap:4px; transition:all .3s; }
+.calib-status-title { font-size:10px; font-family:var(--font-mono); text-transform:uppercase; letter-spacing:.8px; opacity:.6; }
+.calib-status-text  { font-size:13px; font-weight:600; }
+.calib-reset-btn { background:var(--surface2); border:1px solid var(--border); color:var(--text3); border-radius:8px; padding:9px 16px; font-family:var(--font-mono); font-size:11px; cursor:pointer; transition:all .2s; letter-spacing:.04em; align-self:flex-start; }
+.calib-reset-btn:hover { border-color:var(--amber); color:var(--amber); background:rgba(240,165,0,.06); }
+.calib-saved-tag { display:inline-flex; align-items:center; gap:5px; font-size:10px; font-family:var(--font-mono); color:var(--green); background:var(--green-dim); border:1px solid var(--border); border-radius:5px; padding:3px 8px; opacity:0; transition:opacity .4s; }
+.calib-saved-tag.show { opacity:1; }
+.blynk-sync-tag { display:inline-flex; align-items:center; gap:4px; font-size:9px; font-family:var(--font-mono); color:var(--teal); background:rgba(45,212,196,.08); border:1px solid rgba(45,212,196,.2); border-radius:4px; padding:2px 6px; margin-left:4px; vertical-align:middle; }
+input[type=range].calib-range { -webkit-appearance:none; appearance:none; width:100%; height:6px; border-radius:3px; outline:none; cursor:pointer; background:var(--surface3); transition:background .3s; }
+input[type=range].calib-range::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:20px; height:20px; border-radius:50%; background:#fff; border:2px solid var(--green); box-shadow:0 2px 8px rgba(0,0,0,.4); cursor:pointer; transition:transform .15s,box-shadow .15s; }
+input[type=range].calib-range::-webkit-slider-thumb:hover { transform:scale(1.18); box-shadow:0 2px 12px rgba(0,0,0,.5),0 0 0 5px rgba(74,180,89,.18); }
+input[type=range].calib-range.dry-range::-webkit-slider-thumb { border-color:var(--red);box-shadow:0 2px 8px rgba(0,0,0,.4),0 0 6px rgba(224,84,84,.3); }
+input[type=range].calib-range.dry-range::-webkit-slider-thumb:hover { box-shadow:0 2px 12px rgba(0,0,0,.5),0 0 0 5px rgba(224,84,84,.18); }
+input[type=range].calib-range.wet-range::-webkit-slider-thumb { border-color:var(--teal);box-shadow:0 2px 8px rgba(0,0,0,.4),0 0 6px rgba(45,212,196,.3); }
+input[type=range].calib-range.wet-range::-webkit-slider-thumb:hover { box-shadow:0 2px 12px rgba(0,0,0,.5),0 0 0 5px rgba(45,212,196,.18); }
+input[type=range].calib-range.temp-range::-webkit-slider-thumb { border-color:var(--amber);box-shadow:0 2px 8px rgba(0,0,0,.4),0 0 6px rgba(240,165,0,.3); }
+input[type=range].calib-range.temp-range::-webkit-slider-thumb:hover { box-shadow:0 2px 12px rgba(0,0,0,.5),0 0 0 5px rgba(240,165,0,.18); }
+
+/* refresh fab */
+.refresh-btn { position:fixed; bottom:24px; right:24px; width:54px; height:54px; border-radius:50%; background:linear-gradient(135deg,#1f5c26,#4ab459); border:none; color:#fff; cursor:pointer; box-shadow:0 8px 28px rgba(74,180,89,.5); transition:transform .2s,box-shadow .2s; z-index:200; display:flex; align-items:center; justify-content:center; }
+.refresh-btn:hover { transform:scale(1.1) rotate(15deg); box-shadow:0 14px 36px rgba(74,180,89,.6); }
+.refresh-btn.spinning svg { animation:spin .8s linear infinite; }
+
+/* toast */
+.toast { position:fixed; bottom:90px; right:24px; background:var(--surface2); border:1px solid var(--border2); border-radius:13px; padding:13px 18px; font-size:13px; color:var(--text); box-shadow:0 8px 32px rgba(0,0,0,.45),0 0 20px rgba(74,180,89,.08); z-index:300; transform:translateX(120%); transition:transform .4s cubic-bezier(.34,1.56,.64,1); max-width:270px; display:flex; align-items:center; gap:8px; }
+.toast.show { transform:translateX(0); }
+.toast-icon { font-size:16px; }
+
+/* modal */
+.modal-overlay { position:fixed; inset:0; z-index:500; background:rgba(0,0,0,.75); backdrop-filter:blur(10px); display:flex; align-items:center; justify-content:center; padding:20px; }
+.modal { background:var(--surface); border:1px solid var(--border2); border-radius:22px; padding:32px; max-width:540px; width:100%; box-shadow:var(--shadow),var(--glow); animation:fadeUp .3s ease; position:relative; }
+.modal::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; background:linear-gradient(90deg,var(--green),var(--teal)); border-radius:var(--radius) var(--radius) 0 0; }
+.modal h3 { font-family:var(--font-display); font-size:22px; font-weight:800; margin-bottom:6px; letter-spacing:-.3px; }
+.modal p { font-size:13px; color:var(--text2); line-height:1.7; margin-bottom:20px; }
+.modal-grid { display:grid; gap:12px; margin-bottom:18px; }
+.modal-field label { display:block; font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:1px; color:var(--text3); margin-bottom:6px; font-family:var(--font-mono); }
+.modal-field input { width:100%; background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:11px 14px; color:var(--text); font-family:var(--font-mono); font-size:13px; outline:none; transition:border-color .2s; }
+.modal-field input:focus { border-color:var(--green); }
+.modal-actions { display:flex; gap:10px; }
+.modal-actions .btn-save { flex:1; padding:13px; background:linear-gradient(135deg,#1f5c26,#4ab459); border:none; border-radius:10px; color:#fff; font-family:var(--font); font-size:14px; font-weight:700; cursor:pointer; transition:opacity .2s; box-shadow:0 4px 16px rgba(74,180,89,.25); }
+.modal-actions .btn-save:hover { opacity:.88; }
+.modal-actions .btn-cancel { padding:13px 20px; background:var(--surface2); border:1px solid var(--border); border-radius:10px; color:var(--text2); font-family:var(--font); font-size:14px; cursor:pointer; transition:all .2s; }
+.modal-actions .btn-cancel:hover { border-color:var(--border2); }
+.pin-table { width:100%; border-collapse:collapse; font-size:12px; margin-bottom:20px; }
+.pin-table th { text-align:left; padding:7px 10px; color:var(--text3); font-weight:600; border-bottom:1px solid var(--border); font-family:var(--font-mono); font-size:10px; text-transform:uppercase; letter-spacing:.8px; }
+.pin-table td { padding:9px 10px; color:var(--text2); border-bottom:1px solid rgba(74,180,89,.04); font-size:12px; }
+.pin-table code { font-family:var(--font-mono); color:var(--green); background:var(--green-dim); padding:2px 7px; border-radius:4px; font-size:11px; }
+.pin-table tr.sync-row td { color:var(--teal); }
+.pin-table tr.sync-row code { color:var(--teal); background:rgba(45,212,196,.08); }
+.blynk-loading { display:inline-block; width:12px; height:12px; border:2px solid rgba(74,180,89,.2); border-top-color:var(--green); border-radius:50%; animation:spin .7s linear infinite; vertical-align:middle; }
+</style>
+</head>
+<body>
+
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+<canvas id="bgCanvas"></canvas>
+
+<div id="loginPage">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="logo-svg-wrap">
+        <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M20 4C20 4 8 12 8 22C8 28.627 13.373 34 20 34C26.627 34 32 28.627 32 22C32 12 20 4 20 4Z" fill="url(#leafGrad)" opacity=".9"/>
+          <path d="M20 12C20 12 14 18 14 24C14 25.5 14.5 27 15.5 28" stroke="rgba(255,255,255,.3)" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M20 34V38" stroke="url(#stemGrad)" stroke-width="2" stroke-linecap="round"/>
+          <defs>
+            <linearGradient id="leafGrad" x1="20" y1="4" x2="20" y2="34" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#6dda80"/><stop offset="100%" stop-color="#2d6e35"/></linearGradient>
+            <linearGradient id="stemGrad" x1="20" y1="34" x2="20" y2="38" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#4ab459"/><stop offset="100%" stop-color="#2d6e35"/></linearGradient>
+          </defs>
+        </svg>
+      </div>
+      <h1>Ecodrip</h1>
+      <p>Smart Watering Management System</p>
+      <div class="version-tag">v2.3.0 · ESP8266 + Blynk IoT</div>
+    </div>
+    <div id="loginForm">
+      <div class="login-error" id="loginError">Email/Username atau password salah.</div>
+      <div class="form-group">
+        <label>Email / Username</label>
+        <div class="input-wrap"><span class="input-icon">👤</span><input type="text" id="loginEmail" placeholder="admin atau admin@hydro.id" autocomplete="username"></div>
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <div class="input-wrap"><span class="input-icon">🔑</span><input type="password" id="loginPass" placeholder="••••••••" autocomplete="current-password"></div>
+      </div>
+      <button class="btn-login" id="btnLogin" onclick="handleLogin()">Masuk ke Dashboard</button>
+      <div class="auth-switch">Belum punya akun? <a href="#" onclick="toggleAuth('signup')">Daftar Sekarang</a></div>
+    </div>
+    <div id="signupForm" class="hidden">
+      <div class="form-group"><label>Nama Lengkap</label><div class="input-wrap"><span class="input-icon">✏️</span><input type="text" id="signupName" placeholder="Masukkan nama Anda"></div></div>
+      <div class="form-group"><label>Username</label><div class="input-wrap"><span class="input-icon">@</span><input type="text" id="signupUser" placeholder="pilih username"></div></div>
+      <div class="form-group"><label>Email</label><div class="input-wrap"><span class="input-icon">📧</span><input type="email" id="signupEmail" placeholder="contoh@mail.com"></div></div>
+      <div class="form-group"><label>Password</label><div class="input-wrap"><span class="input-icon">🔒</span><input type="password" id="signupPass" placeholder="buat password"></div></div>
+      <button class="btn-login" onclick="handleSignUp()">Buat Akun Baru</button>
+      <div class="auth-switch">Sudah punya akun? <a href="#" onclick="toggleAuth('login')">Masuk di sini</a></div>
+    </div>
+  </div>
+</div>
+
+<div id="dashboard" class="hidden">
+  <header class="header">
+    <div class="header-brand">
+      <div class="header-icon">
+        <svg viewBox="0 0 40 40" fill="none"><path d="M20 4C20 4 8 12 8 22C8 28.627 13.373 34 20 34C26.627 34 32 28.627 32 22C32 12 20 4 20 4Z" fill="url(#hLeafGrad)" opacity=".95"/><path d="M20 12C20 12 14 18 14 24C14 25.5 14.5 27 15.5 28" stroke="rgba(255,255,255,.25)" stroke-width="1.5" stroke-linecap="round"/><defs><linearGradient id="hLeafGrad" x1="20" y1="4" x2="20" y2="34" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#6dda80"/><stop offset="100%" stop-color="#2d6e35"/></linearGradient></defs></svg>
+      </div>
+      <div><h2>Ecodrip</h2><span>Smart Watering System</span></div>
+    </div>
+    <div class="header-right">
+      <div class="status-pill"><div class="status-dot"></div><span id="connStatusText">Online</span></div>
+      <button class="btn-calib" onclick="document.getElementById('calibCard').scrollIntoView({behavior:'smooth'})">⚙️ Kalibrasi</button>
+      <button class="btn-blynk" onclick="openBlynkModal()">⚡ Blynk</button>
+      <button class="btn-logout" onclick="handleLogout()">↩ Keluar</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="welcome-bar">
+      <div>
+        <h3>Halo, <span id="userName" style="color:var(--green-bright)">Admin</span> 🌿</h3>
+        <p>Monitor &amp; kendalikan sistem irigasi cerdas Anda secara real-time</p>
+      </div>
+      <div class="time-block">
+        <div id="currentTime"></div>
+        <div class="uptime-badge" id="uptimeBadge">UPTIME: 00:00:00</div>
+      </div>
+    </div>
+
+    <div class="blynk-banner">
+      <span class="blynk-label">⚡ BLYNK TOKEN</span>
+      <input type="text" id="blynkTokenInput" placeholder="Masukkan Blynk Auth Token Anda...">
+      <span id="blynkStatusBadge" class="blynk-status-text"></span>
+      <button onclick="saveBlynkToken()">Hubungkan</button>
+    </div>
+
+    <div class="grid">
+
+      <div class="card pump-card">
+        <div class="card-inner-glow"></div>
+        <div class="card-label"><div class="dot" style="background:var(--green);box-shadow:0 0 6px var(--green)"></div>KONTROL POMPA <span style="font-family:var(--font-mono);font-size:9px;background:var(--green-dim);border:1px solid var(--border);color:var(--green);border-radius:3px;padding:1px 5px;margin-left:auto">V0</span></div>
+        <div class="pump-toggle-wrapper">
+          <div style="position:relative;">
+            <div class="pump-outer-ring">
+              <svg class="pump-ring-svg off" id="pumpRingSvg" viewBox="0 0 152 152"><circle cx="76" cy="76" r="70"/></svg>
+              <button class="pump-btn" id="pumpBtn" onclick="togglePump()">
+                <svg class="pump-icon-svg" viewBox="0 0 36 36" fill="none">
+                  <path d="M18 4C18 4 10 11 10 18C10 22.418 13.582 26 18 26C22.418 26 26 22.418 26 18C26 11 18 4 18 4Z" fill="#4ab459" opacity=".9"/>
+                  <circle cx="18" cy="18" r="4" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="1.5"/>
+                  <path d="M18 26V32" stroke="#4ab459" stroke-width="2" stroke-linecap="round"/>
+                  <path d="M12 31H24" stroke="#2d6e35" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+                <span class="pump-status-label" id="pumpStatus">OFF</span>
+              </button>
+            </div>
+            <div class="water-drops"><div class="drop"></div><div class="drop"></div><div class="drop"></div></div>
+          </div>
+          <div class="pump-wave" id="pumpWave">
+            <svg viewBox="0 0 300 20" preserveAspectRatio="none" height="20">
+              <path d="M0 10 Q37.5 0 75 10 Q112.5 20 150 10 Q187.5 0 225 10 Q262.5 20 300 10 L300 20 L0 20Z" fill="rgba(45,212,196,.3)"/>
+            </svg>
+          </div>
+          <div class="pump-hint-text">Klik untuk <span id="pumpHint">menghidupkan</span> pompa</div>
+        </div>
+      </div>
+
+      <div class="card mode-card">
+        <div class="card-inner-glow"></div>
+        <div class="card-label"><div class="dot" style="background:var(--teal)"></div>MODE OPERASI <span style="font-family:var(--font-mono);font-size:9px;background:rgba(45,212,196,.08);border:1px solid rgba(45,212,196,.2);color:var(--teal);border-radius:3px;padding:1px 5px;margin-left:auto">V1</span></div>
+        <div class="mode-toggle">
+          <button class="mode-btn active" id="btnManual" onclick="setMode('manual')">🕹️ Manual</button>
+          <button class="mode-btn" id="btnAuto" onclick="setMode('auto')">🤖 Auto</button>
+        </div>
+        <div class="mode-info" id="modeInfo"><strong>Mode Manual:</strong> Anda mengontrol pompa secara langsung menggunakan tombol di samping.</div>
+        <div class="threshold-row" onclick="document.getElementById('calibCard').scrollIntoView({behavior:'smooth'})" title="Klik untuk kalibrasi">
+          <div class="threshold-chip tc-on">
+            <div class="tc-label">Pompa ON (V7)</div>
+            <div class="tc-val" id="tcOnVal">&lt;40%</div>
+            <div class="tc-edit-hint">✏️ klik kalibrasi</div>
+          </div>
+          <div class="threshold-chip tc-off">
+            <div class="tc-label">Pompa OFF (V8)</div>
+            <div class="tc-val" id="tcOffVal">≥70%</div>
+            <div class="tc-edit-hint">✏️ klik kalibrasi</div>
+          </div>
+          <div class="threshold-chip tc-temp">
+            <div class="tc-label">Panas (V9)</div>
+            <div class="tc-val" id="tcTempVal">≥40°</div>
+            <div class="tc-edit-hint">✏️ klik kalibrasi</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card moisture-card">
+        <div class="card-inner-glow"></div>
+        <div class="card-label"><div class="dot" style="background:var(--amber)"></div>KELEMBABAN TANAH <span style="font-family:var(--font-mono);font-size:9px;background:rgba(240,165,0,.08);border:1px solid rgba(240,165,0,.2);color:var(--amber);border-radius:3px;padding:1px 5px;margin-left:auto">V2</span></div>
+        <div class="gauge-wrap">
+          <svg class="gauge-svg" viewBox="0 0 160 100">
+            <path fill="none" d="M24 88 A56 56 0 0 1 136 88" stroke="rgba(74,180,89,.05)" stroke-width="20"/>
+            <path class="gauge-track" d="M24 88 A56 56 0 0 1 136 88"/>
+            <path class="gauge-fill" id="gaugeFill" d="M24 88 A56 56 0 0 1 136 88" stroke="#4ab459" stroke-dasharray="175" stroke-dashoffset="175"/>
+            <text x="80" y="76" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="26" fill="#c8e8cc" font-weight="500" id="moistureSvgText">--%</text>
+            <text x="18" y="100" text-anchor="middle" font-family="JetBrains Mono" font-size="9" fill="rgba(200,232,204,.3)">0</text>
+            <text x="142" y="100" text-anchor="middle" font-family="JetBrains Mono" font-size="9" fill="rgba(200,232,204,.3)">100</text>
+          </svg>
+          <div class="gauge-meta">
+            <div class="gauge-meta-item">
+              <div class="gm-label">Status</div>
+              <div class="gm-val" id="moistureStatus" style="color:var(--green);font-size:11px;margin-top:5px;">--</div>
+            </div>
+            <div class="gauge-meta-item">
+              <div class="gm-label">Batas Kering</div>
+              <div class="gm-val" id="gaugeThresholdLabel" style="color:var(--amber);font-size:14px;">40%</div>
+            </div>
+            <div class="gauge-meta-item">
+              <div class="gm-label">Raw ADC</div>
+              <div class="gm-val" id="moistureRaw" style="color:var(--violet);font-size:14px;">--</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card temp-card">
+        <div class="card-inner-glow" style="background:radial-gradient(ellipse at 10% 10%,rgba(240,165,0,.04) 0%,transparent 60%)"></div>
+        <div class="card-label"><div class="dot" style="background:var(--amber)"></div>SUHU UDARA <span style="font-family:var(--font-mono);font-size:9px;background:rgba(240,165,0,.08);border:1px solid rgba(240,165,0,.2);color:var(--amber);border-radius:3px;padding:1px 5px;margin-left:auto">V3</span></div>
+        <div class="metric-big" id="tempVal">--<span class="unit">°C</span></div>
+        <div class="sensor-label"><span class="sensor-dot" style="background:var(--amber)"></span>DHT11</div>
+        <div class="spark-bar" id="tempSpark"></div>
+      </div>
+
+      <div class="card hum-card">
+        <div class="card-inner-glow" style="background:radial-gradient(ellipse at 10% 10%,rgba(45,212,196,.04) 0%,transparent 60%)"></div>
+        <div class="card-label"><div class="dot" style="background:var(--teal)"></div>HUMIDITY UDARA <span style="font-family:var(--font-mono);font-size:9px;background:rgba(45,212,196,.08);border:1px solid rgba(45,212,196,.2);color:var(--teal);border-radius:3px;padding:1px 5px;margin-left:auto">V4</span></div>
+        <div class="metric-big" id="humVal">--<span class="unit">%</span></div>
+        <div class="sensor-label"><span class="sensor-dot" style="background:var(--teal)"></span>DHT11</div>
+        <div class="spark-bar" id="humSpark"></div>
+      </div>
+
+      <div class="card history-card">
+        <div class="card-inner-glow"></div>
+        <div class="chart-header">
+          <div class="card-label" style="margin-bottom:0"><div class="dot"></div>RIWAYAT KELEMBABAN</div>
+          <div class="chart-pill" id="chartPill">10 titik terakhir</div>
+        </div>
+        <div class="chart-area" style="margin-top:10px;"><canvas id="historyChart"></canvas></div>
+      </div>
+
+      <div class="card log-card">
+        <div class="card-inner-glow"></div>
+        <div class="card-label"><div class="dot" style="background:var(--teal)"></div>LOG AKTIVITAS</div>
+        <div class="log-list" id="logList"></div>
+      </div>
+
+      <div class="card stat-mini">
+        <div class="stat-mini-inner">
+          <div class="stat-icon g">💧</div>
+          <div class="stat-text"><div class="stat-val" id="statPumpCount" style="color:var(--green)">0</div><div class="stat-desc">Sesi penyiraman</div><div class="stat-trend nt">sesi ini</div></div>
+        </div>
+      </div>
+      <div class="card stat-mini">
+        <div class="stat-mini-inner">
+          <div class="stat-icon t">🌡️</div>
+          <div class="stat-text"><div class="stat-val" id="statTempAvg" style="color:var(--teal)">--</div><div class="stat-desc">Rata-rata suhu</div><div class="stat-trend nt">°C / session</div></div>
+        </div>
+      </div>
+      <div class="card stat-mini">
+        <div class="stat-mini-inner">
+          <div class="stat-icon a">☁️</div>
+          <div class="stat-text"><div class="stat-val" id="statHumAvg" style="color:var(--amber)">--</div><div class="stat-desc">Rata-rata humidity</div><div class="stat-trend nt">% / session</div></div>
+        </div>
+      </div>
+      <div class="card stat-mini">
+        <div class="stat-mini-inner">
+          <div class="stat-icon v">📡</div>
+          <div class="stat-text"><div class="stat-val" id="statRefreshCount" style="color:var(--violet)">0</div><div class="stat-desc">Data refresh</div><div class="stat-trend nt">auto / 15s</div></div>
+        </div>
+      </div>
+
+      <div class="card calib-card" id="calibCard">
+        <div class="card-inner-glow" style="background:radial-gradient(ellipse at 5% 5%,rgba(240,165,0,.05) 0%,transparent 60%)"></div>
+        <div class="card-label" style="margin-bottom:20px;">
+          <div class="dot" style="background:var(--amber);box-shadow:0 0 6px rgba(240,165,0,.5)"></div>
+          KALIBRASI THRESHOLD POMPA
+          <span style="font-family:var(--font-mono);font-size:9px;padding:3px 8px;background:rgba(240,165,0,.08);border:1px solid rgba(240,165,0,.2);border-radius:5px;color:var(--amber);">REAL-TIME</span>
+          <span class="blynk-sync-tag" id="blynkSyncTag" style="opacity:0;transition:opacity .4s">⚡ Sinkron Blynk</span>
+          <span class="calib-saved-tag" id="calibSavedTag" style="margin-left:0">✓ Tersimpan</span>
+        </div>
+
+        <div class="calib-grid">
+
+          <div class="calib-section">
+            <div class="calib-section-title">
+              🌱 Batas Kelembaban Tanah
+              <span style="background:rgba(45,212,196,.08);border:1px solid rgba(45,212,196,.2);color:var(--teal);border-radius:3px;padding:1px 6px;font-size:8px;">V7 · V8 SYNC</span>
+            </div>
+
+            <div class="calib-slider-wrap">
+              <div class="calib-slider-header">
+                <span class="calib-slider-label">💧 Batas Kering — V7 (Pompa ON)</span>
+                <span class="calib-slider-val dry" id="dryValDisplay">40%</span>
+              </div>
+              <input type="range" class="calib-range dry-range" id="drySlider"
+                min="5" max="70" value="40" step="1"
+                oninput="onDrySlider(this.value)"
+                onchange="saveCalibration()">
+              <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--text3);font-family:var(--font-mono);padding:0 2px;">
+                <span>5%</span><span>Sangat Kering ←→ Agak Kering</span><span>70%</span>
+              </div>
+            </div>
+
+            <div class="calib-slider-wrap">
+              <div class="calib-slider-header">
+                <span class="calib-slider-label">💦 Batas Basah — V8 (Pompa OFF)</span>
+                <span class="calib-slider-val wet" id="wetValDisplay">70%</span>
+              </div>
+              <input type="range" class="calib-range wet-range" id="wetSlider"
+                min="20" max="95" value="70" step="1"
+                oninput="onWetSlider(this.value)"
+                onchange="saveCalibration()">
+              <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--text3);font-family:var(--font-mono);padding:0 2px;">
+                <span>20%</span><span>Cukup ←→ Sangat Lembab</span><span>95%</span>
+              </div>
+            </div>
+
+            <div class="calib-warn-msg" id="calibWarnMsg">⚠️ Batas kering harus lebih kecil dari batas basah (min. selisih 10%)</div>
+
+            <div style="background:rgba(45,212,196,.04);border:1px solid rgba(45,212,196,.12);border-radius:8px;padding:8px 12px;font-size:11px;color:var(--text3);line-height:1.5;">
+              ⚡ V7 &amp; V8 <strong style="color:var(--teal)">otomatis tersinkronisasi</strong> ke/dari Blynk setiap kali data diambil atau disimpan.
+            </div>
+
+            <button class="calib-reset-btn" onclick="resetCalibration()">↺ Reset ke Default (40% / 70%)</button>
+          </div>
+
+          <div class="calib-section">
+            <div class="calib-section-title">
+              🔥 Batas Suhu Paksa Siram
+              <span style="background:rgba(240,165,0,.08);border:1px solid rgba(240,165,0,.2);color:var(--amber);border-radius:3px;padding:1px 6px;font-size:8px;">V9 SYNC</span>
+            </div>
+
+            <div class="calib-slider-wrap">
+              <div class="calib-slider-header">
+                <span class="calib-slider-label">🌡️ Batas Suhu Tinggi — V9 (Pompa ON)</span>
+                <span class="calib-slider-val temp-hi" id="tempHiDisplay">40°C</span>
+              </div>
+              <input type="range" class="calib-range temp-range" id="tempHiSlider"
+                min="25" max="60" value="40" step="1"
+                oninput="onTempHiSlider(this.value)"
+                onchange="saveCalibration()"
+                style="accent-color:var(--amber)">
+              <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--text3);font-family:var(--font-mono);padding:0 2px;">
+                <span>25°C</span><span>Hangat ←→ Panas Ekstrem</span><span>60°C</span>
+              </div>
+            </div>
+
+            <div style="background:rgba(240,165,0,.05);border:1px solid rgba(240,165,0,.15);border-radius:8px;padding:12px 14px;font-size:11px;color:var(--text3);line-height:1.7;">
+              Bila suhu udara mencapai ≥ <strong style="color:var(--amber)" id="tempHiHint">40°C</strong>, pompa akan <strong style="color:var(--red)">dipaksa menyala</strong> pada Mode Auto meskipun tanah masih cukup lembab.
+              <br><br>⚡ V9 otomatis <strong style="color:var(--amber)">tersinkronisasi</strong> ke/dari Blynk.
+            </div>
+
+            <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;display:flex;align-items:center;gap:14px;">
+              <div style="font-size:32px;line-height:1;">🌡️</div>
+              <div>
+                <div style="font-size:9px;color:var(--text3);font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.8px;">Suhu Saat Ini</div>
+                <div style="font-family:var(--font-mono);font-size:28px;font-weight:500;color:var(--amber);margin-top:2px;" id="calibTempDisplay">--°C</div>
+              </div>
+              <div style="flex:1;text-align:right;">
+                <div style="font-size:9px;color:var(--text3);font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.8px;">Trigger Suhu</div>
+                <div style="font-family:var(--font-mono);font-size:14px;color:var(--amber);margin-top:2px;" id="calibTempTrigger">≥40°C</div>
+              </div>
+            </div>
+
+            <button class="calib-reset-btn" onclick="resetTempCalib()" style="border-color:rgba(240,165,0,.2);color:var(--amber);">↺ Reset ke Default (40°C)</button>
+          </div>
+
+          <div class="calib-section">
+            <div class="calib-section-title">📊 Preview Real-Time</div>
+
+            <div class="calib-preview">
+              <div style="font-size:11px;color:var(--text3);font-family:var(--font-mono);">Kelembaban Tanah Saat Ini (V2)</div>
+              <div class="calib-bar-wrap" id="calibBarWrap">
+                <div class="calib-bar-fill" id="calibBarFill" style="width:0%;background:var(--surface3);"></div>
+                <div class="calib-bar-marker dry-m" id="calibDryMarker" style="left:40%;color:var(--red)" data-label="Kering <40%"></div>
+                <div class="calib-bar-marker wet-m" id="calibWetMarker" style="left:70%;color:var(--teal)" data-label="Lembab ≥70%"></div>
+              </div>
+              <div class="calib-zone-labels">
+                <span style="color:var(--red)">Kering</span>
+                <span style="color:var(--amber)">Transisi</span>
+                <span style="color:var(--teal)">Lembab</span>
+              </div>
+            </div>
+
+            <div class="calib-status-block" id="calibStatusBlock" style="background:var(--surface2);border:1px solid var(--border);">
+              <div class="calib-status-title">Status Pompa Otomatis</div>
+              <div class="calib-status-text" id="calibStatusText" style="color:var(--text3)">Menunggu data sensor...</div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+              <div style="padding:10px 8px;background:rgba(224,84,84,.08);border:1px solid rgba(224,84,84,.2);border-radius:8px;text-align:center;">
+                <div style="font-size:9px;color:var(--text3);font-family:var(--font-mono);text-transform:uppercase;">V7 Kering</div>
+                <div style="font-family:var(--font-mono);font-size:16px;color:var(--red);margin-top:4px;" id="previewDry">&lt;40%</div>
+              </div>
+              <div style="padding:10px 8px;background:rgba(45,212,196,.08);border:1px solid rgba(45,212,196,.2);border-radius:8px;text-align:center;">
+                <div style="font-size:9px;color:var(--text3);font-family:var(--font-mono);text-transform:uppercase;">V8 Basah</div>
+                <div style="font-family:var(--font-mono);font-size:16px;color:var(--teal);margin-top:4px;" id="previewWet">≥70%</div>
+              </div>
+              <div style="padding:10px 8px;background:rgba(240,165,0,.08);border:1px solid rgba(240,165,0,.2);border-radius:8px;text-align:center;">
+                <div style="font-size:9px;color:var(--text3);font-family:var(--font-mono);text-transform:uppercase;">V9 Suhu</div>
+                <div style="font-family:var(--font-mono);font-size:16px;color:var(--amber);margin-top:4px;" id="previewTemp">≥40°C</div>
+              </div>
+            </div>
+          </div>
+
+        </div></div></div></main>
+</div>
+
+<button class="refresh-btn hidden" id="refreshBtn" onclick="fetchBlynkData()" title="Refresh data">
+  <svg id="refreshIcon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>
+  </svg>
+</button>
+
+<div class="toast" id="toast"><span class="toast-icon">✅</span><span id="toastMsg"></span></div>
+
+<div class="modal-overlay hidden" id="blynkModal">
+  <div class="modal">
+    <h3>⚡ Konfigurasi Blynk</h3>
+    <p>Masukkan Auth Token dari app Blynk Anda. V7, V8, dan V9 akan otomatis tersinkronisasi dua arah dengan slider kalibrasi.</p>
+    <div class="modal-grid">
+      <div class="modal-field">
+        <label>Auth Token</label>
+        <input type="text" id="modalToken" placeholder="YourBlynkAuthToken">
+      </div>
+    </div>
+    <p style="font-size:12px;color:var(--text3);margin-bottom:10px;font-family:var(--font-mono);">MAPPING VIRTUAL PIN (sesuai Datastream Blynk)</p>
+    <table class="pin-table">
+      <tr><th>Fungsi</th><th>V-Pin</th><th>Tipe</th><th>Keterangan</th></tr>
+      <tr><td>Pompa ON/OFF</td><td><code>V0</code></td><td>Integer</td><td>0 = OFF, 1 = ON</td></tr>
+      <tr><td>Mode Auto/Manual</td><td><code>V1</code></td><td>Integer</td><td>0 = Manual, 1 = Auto</td></tr>
+      <tr><td>Soil Sensor (%)</td><td><code>V2</code></td><td>Integer</td><td>0–100% (sudah dikonversi)</td></tr>
+      <tr><td>Temperature</td><td><code>V3</code></td><td>Double</td><td>°C (0–50)</td></tr>
+      <tr><td>Humidity Udara</td><td><code>V4</code></td><td>Double</td><td>0–100%</td></tr>
+      <tr class="sync-row"><td>Batas Kering</td><td><code>V7</code></td><td>Integer</td><td>% pompa ON (sync dua arah ⚡)</td></tr>
+      <tr class="sync-row"><td>Batas Basah</td><td><code>V8</code></td><td>Integer</td><td>% pompa OFF (sync dua arah ⚡)</td></tr>
+      <tr class="sync-row"><td>Batas Suhu</td><td><code>V9</code></td><td>Integer</td><td>°C paksa siram (sync dua arah ⚡)</td></tr>
+    </table>
+    <div style="font-size:10px;color:var(--teal);font-family:var(--font-mono);margin-bottom:16px;padding:6px 10px;background:rgba(45,212,196,.05);border:1px solid rgba(45,212,196,.15);border-radius:6px;">⚡ Baris hijau = sync dua arah antara web &amp; Blynk (V7, V8, V9)</div>
+    <div class="modal-actions">
+      <button class="btn-save" onclick="saveBlynkFromModal()">💾 Simpan &amp; Hubungkan</button>
+      <button class="btn-cancel" onclick="closeBlynkModal()">Batal</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ══ BG CANVAS ══ */
+const canvas=document.getElementById('bgCanvas');
+const ctx=canvas.getContext('2d');
+let W,H;
+function resize(){W=canvas.width=window.innerWidth;H=canvas.height=window.innerHeight;}
+resize();
+window.addEventListener('resize',()=>{resize();if(chartCanvas){const p=chartCanvas.parentElement;chartCanvas.width=p.offsetWidth;chartCanvas.height=p.offsetHeight;}updateChart();});
+class Particle{constructor(){this.reset(true);}
+reset(init){this.x=Math.random()*W;this.y=init?Math.random()*H:(Math.random()<.5?-5:H+5);this.r=Math.random()*1.2+.2;this.vx=(Math.random()-.5)*.18;this.vy=(Math.random()-.5)*.18;this.a=Math.random()*.4+.05;this.color=Math.random()>.8?'45,212,196':'74,180,89';}
+update(){this.x+=this.vx;this.y+=this.vy;if(this.x<-10||this.x>W+10||this.y<-10||this.y>H+10)this.reset(false);}
+draw(){ctx.beginPath();ctx.arc(this.x,this.y,this.r,0,Math.PI*2);ctx.fillStyle=`rgba(${this.color},${this.a})`;ctx.fill();}}
+const particles=Array.from({length:90},()=>new Particle());
+function animBg(){ctx.clearRect(0,0,W,H);particles.forEach(p=>{p.update();p.draw();});for(let i=0;i<particles.length;i++){for(let j=i+1;j<particles.length;j++){const dx=particles[i].x-particles[j].x,dy=particles[i].y-particles[j].y;const d=Math.sqrt(dx*dx+dy*dy);if(d<90){ctx.beginPath();ctx.setLineDash([4,6]);ctx.moveTo(particles[i].x,particles[i].y);ctx.lineTo(particles[j].x,particles[j].y);ctx.strokeStyle=`rgba(74,180,89,${.07*(1-d/90)})`;ctx.lineWidth=.5;ctx.stroke();ctx.setLineDash([]);}}}requestAnimationFrame(animBg);}
+animBg();
+
+/* ══ AUTH ══ */
+const DEFAULT_USERS=[{username:'admin',email:'admin@hydro.id',pass:'ecodrip72829',name:'Admin Ecodrip'},{username:'mirza',email:'kebunpace@gmail.com',pass:'pace123',name:'Pace Mirza'}];
+function toggleAuth(m){document.getElementById('loginForm').classList.toggle('hidden',m!=='login');document.getElementById('signupForm').classList.toggle('hidden',m!=='signup');}
+function getAllUsers(){return[...DEFAULT_USERS,...JSON.parse(localStorage.getItem('hs_registered_users')||'[]')];}
+function handleSignUp(){const name=document.getElementById('signupName').value.trim();const user=document.getElementById('signupUser').value.trim().toLowerCase();const email=document.getElementById('signupEmail').value.trim().toLowerCase();const pass=document.getElementById('signupPass').value;if(!name||!user||!email||!pass){alert('Harap isi semua kolom.');return;}const all=getAllUsers();if(all.find(u=>u.username===user||u.email===email)){alert('Username/Email sudah terdaftar.');return;}const reg=JSON.parse(localStorage.getItem('hs_registered_users')||'[]');reg.push({name,username:user,email,pass});localStorage.setItem('hs_registered_users',JSON.stringify(reg));alert('Akun berhasil dibuat!');toggleAuth('login');document.getElementById('loginEmail').value=user;}
+function handleLogin(){const input=document.getElementById('loginEmail').value.trim().toLowerCase();const pw=document.getElementById('loginPass').value;const err=document.getElementById('loginError');const u=getAllUsers().find(u=>(u.username===input||u.email===input)&&u.pass===pw);if(!u){err.style.display='block';return;}err.style.display='none';sessionStorage.setItem('hs_user',JSON.stringify(u));showDashboard(u);}
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!document.getElementById('loginPage').classList.contains('hidden'))handleLogin();});
+function handleLogout(){sessionStorage.removeItem('hs_user');document.getElementById('dashboard').classList.add('hidden');document.getElementById('loginPage').classList.remove('hidden');document.getElementById('refreshBtn').classList.add('hidden');clearInterval(uptimeInterval);}
+function showDashboard(u){document.getElementById('loginPage').classList.add('hidden');document.getElementById('dashboard').classList.remove('hidden');document.getElementById('refreshBtn').classList.remove('hidden');document.getElementById('userName').textContent=u.name;addLog('green',`Login berhasil: ${u.name}`);loadCalibration();startClock();startUptime();initChart();initSparkBars();const tok=localStorage.getItem('hs_blynk_token')||'';if(tok){document.getElementById('blynkTokenInput').value=tok;blynkToken=tok;fetchBlynkData();}else{simulateData();}}
+window.addEventListener('DOMContentLoaded',()=>{const s=sessionStorage.getItem('hs_user');if(s)showDashboard(JSON.parse(s));});
+document.getElementById('btnLogin').addEventListener('click',function(e){const r=this.getBoundingClientRect();const size=Math.max(r.width,r.height);const el=document.createElement('span');el.className='ripple-el';el.style.cssText=`width:${size}px;height:${size}px;left:${e.clientX-r.left-size/2}px;top:${e.clientY-r.top-size/2}px;`;this.appendChild(el);setTimeout(()=>el.remove(),700);});
+
+/* ══ CLOCK & UPTIME ══ */
+function startClock(){const tick=()=>{const now=new Date();document.getElementById('currentTime').textContent=now.toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short'})+' · '+now.toLocaleTimeString('id-ID');};tick();setInterval(tick,1000);}
+let uptimeStart,uptimeInterval;
+function startUptime(){uptimeStart=Date.now();uptimeInterval=setInterval(()=>{const s=Math.floor((Date.now()-uptimeStart)/1000);const h=String(Math.floor(s/3600)).padStart(2,'0');const m=String(Math.floor((s%3600)/60)).padStart(2,'0');const sc=String(s%60).padStart(2,'0');document.getElementById('uptimeBadge').textContent=`UPTIME: ${h}:${m}:${sc}`;},1000);}
+
+/* ══════════════════════════════════
+   CALIBRATION ENGINE — V7, V8, V9
+══════════════════════════════════ */
+let threshDry=40, threshWet=70, threshTempHi=40;
+
+const CALIB_KEY='hs_calib_v4';
+
+function loadCalibration(){
+  const saved=JSON.parse(localStorage.getItem(CALIB_KEY)||'null');
+  // Also try migrating from old key
+  if(!saved){
+    const old=JSON.parse(localStorage.getItem('hs_calib_v3')||'null');
+    if(old){threshDry=old.dry??40;threshWet=old.wet??70;threshTempHi=old.tempHi??40;}
+  } else {
+    threshDry   = saved.dry    ?? 40;
+    threshWet   = saved.wet    ?? 70;
+    threshTempHi= saved.tempHi ?? 40;
+  }
+  syncSlidersFromVars();
+  refreshCalibUI();
+}
+
+function syncSlidersFromVars(){
+  document.getElementById('drySlider').value    = threshDry;
+  document.getElementById('wetSlider').value    = threshWet;
+  document.getElementById('tempHiSlider').value = threshTempHi;
+}
+
+function saveCalibration(){
+  if(!validateThresholds()) return;
+  localStorage.setItem(CALIB_KEY, JSON.stringify({dry:threshDry, wet:threshWet, tempHi:threshTempHi}));
+  // ⚡ Sync V7, V8, V9 to Blynk
+  if(blynkToken){
+    blynkWrite('V7', threshDry);
+    blynkWrite('V8', threshWet);
+    blynkWrite('V9', threshTempHi);
+    flashBlynkSync();
+  }
+  const tag=document.getElementById('calibSavedTag');
+  tag.classList.add('show');
+  setTimeout(()=>tag.classList.remove('show'), 2000);
+  addLog('amber', `Kalibrasi disimpan — V7:<${threshDry}% V8:≥${threshWet}% V9:≥${threshTempHi}°C`);
+}
+
+function flashBlynkSync(){
+  const tag=document.getElementById('blynkSyncTag');
+  tag.style.opacity='1';
+  setTimeout(()=>{ tag.style.opacity='0'; }, 2500);
+}
+
+function validateThresholds(){
+  const warn=document.getElementById('calibWarnMsg');
+  if(threshDry >= threshWet-5){
+    warn.classList.add('show');
+    threshWet=Math.min(95, threshDry+10);
+    document.getElementById('wetSlider').value=threshWet;
+    document.getElementById('wetValDisplay').textContent=threshWet+'%';
+    setTimeout(()=>warn.classList.remove('show'), 3000);
+    return false;
+  }
+  warn.classList.remove('show');
+  return true;
+}
+
+function refreshCalibUI(){
+  // Slider value displays
+  document.getElementById('dryValDisplay').textContent  = threshDry+'%';
+  document.getElementById('wetValDisplay').textContent  = threshWet+'%';
+  document.getElementById('tempHiDisplay').textContent  = threshTempHi+'°C';
+
+  // Mode card threshold chips
+  document.getElementById('tcOnVal').textContent   = '<'+threshDry+'%';
+  document.getElementById('tcOffVal').textContent  = '≥'+threshWet+'%';
+  document.getElementById('tcTempVal').textContent = '≥'+threshTempHi+'°';
+
+  // Moisture card
+  document.getElementById('gaugeThresholdLabel').textContent = threshDry+'%';
+
+  // Calib temp section
+  document.getElementById('tempHiHint').textContent    = threshTempHi+'°C';
+  document.getElementById('calibTempTrigger').textContent = '≥'+threshTempHi+'°C';
+
+  // Preview chips
+  document.getElementById('previewDry').textContent  = '<'+threshDry+'%';
+  document.getElementById('previewWet').textContent  = '≥'+threshWet+'%';
+  document.getElementById('previewTemp').textContent = '≥'+threshTempHi+'°C';
+
+  // Mode info text
+  if(mode==='auto') document.getElementById('modeInfo').innerHTML=
+    `<strong>Mode Auto:</strong> Pompa ON bila kelembaban &lt;${threshDry}% (V7) atau suhu ≥${threshTempHi}°C (V9). Pompa OFF bila kelembaban ≥${threshWet}% (V8).`;
+
+  // Slider fill gradients
+  updateSliderFill('drySlider',    threshDry,    5,  70, '#e05454');
+  updateSliderFill('wetSlider',    threshWet,   20,  95, '#2dd4c4');
+  updateSliderFill('tempHiSlider', threshTempHi, 25, 60, '#f0a500');
+
+  // Preview bar markers
+  document.getElementById('calibDryMarker').style.left = threshDry+'%';
+  document.getElementById('calibDryMarker').setAttribute('data-label', `Kering <${threshDry}%`);
+  document.getElementById('calibWetMarker').style.left = threshWet+'%';
+  document.getElementById('calibWetMarker').setAttribute('data-label', `Basah ≥${threshWet}%`);
+
+  updateCalibPreview();
+}
+
+function updateSliderFill(id,val,min,max,color){
+  const pct=((val-min)/(max-min)*100).toFixed(1);
+  document.getElementById(id).style.background=
+    `linear-gradient(to right,${color} 0%,${color} ${pct}%,var(--surface3) ${pct}%,var(--surface3) 100%)`;
+}
+
+function updateCalibPreview(){
+  const currentMoisture=moistureHistory.length ? moistureHistory[moistureHistory.length-1] : null;
+  const fill=document.getElementById('calibBarFill');
+  const statusBlock=document.getElementById('calibStatusBlock');
+  const statusText=document.getElementById('calibStatusText');
+  if(currentMoisture===null){
+    fill.style.width='0%'; fill.style.background='var(--surface3)';
+    statusText.textContent='Menunggu data sensor...';
+    statusBlock.style.background='var(--surface2)'; statusBlock.style.borderColor='var(--border)';
+    statusText.style.color='var(--text3)'; return;
+  }
+  fill.style.width=currentMoisture+'%';
+  let barColor,statusMsg,bgColor,borderColor,txtColor;
+  if(currentMoisture<threshDry){
+    barColor='#e05454'; statusMsg=`🔴 Tanah KERING (${currentMoisture}% < V7:${threshDry}%) → Pompa harus menyala`;
+    bgColor='rgba(224,84,84,.08)'; borderColor='rgba(224,84,84,.25)'; txtColor='#e08080';
+  } else if(currentMoisture>=threshWet){
+    barColor='#2dd4c4'; statusMsg=`🟢 Tanah LEMBAB (${currentMoisture}% ≥ V8:${threshWet}%) → Pompa bisa dimatikan`;
+    bgColor='rgba(45,212,196,.06)'; borderColor='rgba(45,212,196,.2)'; txtColor='#2dd4c4';
+  } else {
+    barColor='#f0a500'; statusMsg=`🟡 TRANSISI (${currentMoisture}%) → antara V7:${threshDry}% dan V8:${threshWet}%`;
+    bgColor='rgba(240,165,0,.06)'; borderColor='rgba(240,165,0,.2)'; txtColor='#f0a500';
+  }
+  fill.style.background=barColor; statusBlock.style.background=bgColor;
+  statusBlock.style.borderColor=borderColor; statusText.textContent=statusMsg; statusText.style.color=txtColor;
+}
+
+/* slider handlers */
+function onDrySlider(v)    { threshDry   =parseInt(v); refreshCalibUI(); }
+function onWetSlider(v)    { threshWet   =parseInt(v); refreshCalibUI(); }
+function onTempHiSlider(v) { threshTempHi=parseInt(v); refreshCalibUI(); }
+
+function resetCalibration(){
+  threshDry=40; threshWet=70;
+  document.getElementById('drySlider').value=40;
+  document.getElementById('wetSlider').value=70;
+  refreshCalibUI(); saveCalibration();
+  showToast('Reset batas kelembaban ke default ✓');
+}
+
+function resetTempCalib(){
+  threshTempHi=40;
+  document.getElementById('tempHiSlider').value=40;
+  refreshCalibUI(); saveCalibration();
+  showToast('Reset batas suhu ke 40°C ✓');
+}
+
+/* ══ STATE ══ */
+let pumpOn=false, mode='manual', blynkToken='';
+let moistureHistory=[], tempHistory=[], humHistory=[];
+let pumpCount=0, tempSum=0, humSum=0, dataCount=0, refreshCount=0;
+let lastTempVal=null;
+
+/* ══ PUMP ══ */
+function togglePump(){
+  if(mode==='auto'){showToast('⚠️ Dikendalikan otomatis di mode Auto','⚠️');return;}
+  pumpOn=!pumpOn; if(pumpOn) pumpCount++;
+  document.getElementById('statPumpCount').textContent=pumpCount;
+  updatePumpUI();
+  if(blynkToken) blynkWrite('V0', pumpOn?1:0);
+  addLog(pumpOn?'green':'red', `Pompa ${pumpOn?'dihidupkan 💧':'dimatikan ⬛'} (Manual)`);
+}
+function updatePumpUI(){
+  const btn=document.getElementById('pumpBtn');
+  const ring=document.getElementById('pumpRingSvg');
+  const wave=document.getElementById('pumpWave');
+  btn.className='pump-btn'+(pumpOn?' on':'');
+  ring.className='pump-ring-svg'+(pumpOn?' on':' off');
+  wave.className='pump-wave'+(pumpOn?' active':'');
+  document.getElementById('pumpStatus').textContent=pumpOn?'ON':'OFF';
+  document.getElementById('pumpHint').textContent=pumpOn?'mematikan':'menghidupkan';
+}
+
+/* ══ MODE ══ */
+function setMode(m){
+  mode=m;
+  document.getElementById('btnManual').className='mode-btn'+(m==='manual'?' active':'');
+  document.getElementById('btnAuto').className='mode-btn'+(m==='auto'?' active':'');
+  document.getElementById('modeInfo').innerHTML=m==='auto'
+    ?`<strong>Mode Auto:</strong> Pompa ON bila kelembaban &lt;${threshDry}% (V7) atau suhu ≥${threshTempHi}°C (V9). Pompa OFF bila kelembaban ≥${threshWet}% (V8).`
+    :'<strong>Mode Manual:</strong> Anda mengontrol pompa secara langsung menggunakan tombol di samping.';
+  if(blynkToken) blynkWrite('V1', m==='auto'?1:0);
+  addLog('teal', `Mode → ${m==='auto'?'Auto 🤖':'Manual 🕹️'}`);
+  showToast(`Mode ${m==='auto'?'Otomatis 🤖':'Manual 🕹️'} aktif`);
+}
+
+/* ══ GAUGE ══ */
+function setMoisture(val, rawAdc){
+  val=Math.max(0, Math.min(100, Math.round(val)));
+  if(rawAdc!==undefined && rawAdc!==null){
+    document.getElementById('moistureRaw').textContent=rawAdc;
+  }
+  const arc=175, offset=arc-(arc*val/100);
+  const fill=document.getElementById('gaugeFill');
+  fill.style.strokeDashoffset=offset;
+  let color='#4ab459';
+  if(val<threshDry) color='#e05454'; else if(val<threshWet) color='#f0a500'; else color='#2dd4c4';
+  fill.style.stroke=color;
+  document.getElementById('moistureSvgText').textContent=val+'%';
+  document.getElementById('moistureSvgText').setAttribute('fill',color);
+  const st=document.getElementById('moistureStatus');
+  if(val<threshDry){st.textContent='Sangat Kering';st.style.color='#e08080';}
+  else if(val<Math.round((threshDry+threshWet)/2)){st.textContent='Perlu Siram';st.style.color='#f0a500';}
+  else if(val<threshWet){st.textContent='Cukup Lembab';st.style.color='#4ab459';}
+  else{st.textContent='Sangat Lembab';st.style.color='#2dd4c4';}
+  moistureHistory.push(val); if(moistureHistory.length>10) moistureHistory.shift();
+  updateChart(); updateCalibPreview();
+  document.getElementById('chartPill').textContent=`${moistureHistory.length} titik terakhir`;
+}
+
+function setTemp(val){
+  val=parseFloat(val)||0;
+  lastTempVal=val;
+  document.getElementById('tempVal').innerHTML=`${val.toFixed(1)}<span class="unit">°C</span>`;
+  const tempEl=document.getElementById('tempVal');
+  if(val>=threshTempHi) tempEl.style.color='#e05454'; else tempEl.style.color='';
+  if(val>=threshTempHi) addLog('red',`🔥 Suhu tinggi: ${val.toFixed(1)}°C ≥ V9:${threshTempHi}°C → paksa siram (Auto)`);
+  tempHistory.push(val); if(tempHistory.length>8) tempHistory.shift();
+  updateSparkBar('tempSpark', tempHistory, 15, 45, '#f0a500');
+  tempSum+=val; dataCount++;
+  document.getElementById('statTempAvg').textContent=(tempSum/dataCount).toFixed(1)+'°';
+  // Update calib temp display
+  document.getElementById('calibTempDisplay').textContent=val.toFixed(1)+'°C';
+  const dispEl=document.getElementById('calibTempDisplay');
+  if(val>=threshTempHi){dispEl.style.color='#e05454';}
+  else if(val>=threshTempHi-5){dispEl.style.color='#f0a500';}
+  else{dispEl.style.color='var(--amber)';}
+}
+
+function setHumidity(val){
+  val=parseFloat(val)||0;
+  document.getElementById('humVal').innerHTML=`${val.toFixed(0)}<span class="unit">%</span>`;
+  humHistory.push(val); if(humHistory.length>8) humHistory.shift();
+  updateSparkBar('humSpark', humHistory, 0, 100, '#2dd4c4');
+  humSum+=val;
+  document.getElementById('statHumAvg').textContent=(humSum/(dataCount||1)).toFixed(0)+'%';
+}
+
+/* ══ SPARK BARS ══ */
+function initSparkBars(){['tempSpark','humSpark'].forEach(id=>{const el=document.getElementById(id);el.innerHTML='';for(let i=0;i<8;i++){const d=document.createElement('div');d.className='spark-segment';d.style.height='4px';el.appendChild(d);}});}
+function updateSparkBar(id,history,min,max,color){const segs=document.getElementById(id)?.children;if(!segs)return;const n=segs.length;for(let i=0;i<n;i++){const v=history[history.length-n+i];if(v==null){segs[i].style.height='4px';segs[i].style.background='var(--surface3)';continue;}const pct=Math.max(0,Math.min(1,(v-min)/(max-min)));segs[i].style.height=Math.max(4,pct*36)+'px';segs[i].style.background=color;segs[i].style.opacity=.4+pct*.6;}}
+
+/* ══ CHART ══ */
+let chartCanvas,chartCtx;
+function initChart(){chartCanvas=document.getElementById('historyChart');chartCtx=chartCanvas.getContext('2d');const p=chartCanvas.parentElement;chartCanvas.width=p.offsetWidth;chartCanvas.height=p.offsetHeight;}
+function updateChart(){
+  if(!chartCtx||moistureHistory.length<2)return;
+  const CW=chartCanvas.width,CH=chartCanvas.height;
+  chartCtx.clearRect(0,0,CW,CH);
+  const pad={t:10,r:14,b:26,l:36};const cW=CW-pad.l-pad.r,cH=CH-pad.t-pad.b;
+  [0,25,50,75,100].forEach(v=>{const y=pad.t+cH-(v/100*cH);chartCtx.beginPath();chartCtx.setLineDash([4,6]);chartCtx.moveTo(pad.l,y);chartCtx.lineTo(pad.l+cW,y);chartCtx.strokeStyle='rgba(74,180,89,.07)';chartCtx.lineWidth=1;chartCtx.stroke();chartCtx.setLineDash([]);chartCtx.fillStyle='rgba(200,232,204,.25)';chartCtx.font='10px JetBrains Mono,monospace';chartCtx.fillText(v+'%',2,y+4);});
+  const drawThreshLine=(val,color,label)=>{const y=pad.t+cH-(val/100*cH);chartCtx.beginPath();chartCtx.setLineDash([6,4]);chartCtx.moveTo(pad.l,y);chartCtx.lineTo(pad.l+cW,y);chartCtx.strokeStyle=color;chartCtx.lineWidth=1.2;chartCtx.stroke();chartCtx.setLineDash([]);chartCtx.fillStyle=color;chartCtx.font='bold 9px JetBrains Mono,monospace';chartCtx.fillText(label,pad.l+cW-40,y-3);};
+  drawThreshLine(threshDry,'rgba(224,84,84,.5)','V7 DRY');
+  drawThreshLine(threshWet,'rgba(45,212,196,.5)','V8 WET');
+  const pts=moistureHistory.map((v,i)=>({x:pad.l+(i/(moistureHistory.length-1))*cW,y:pad.t+cH-(v/100*cH)}));
+  const last=moistureHistory[moistureHistory.length-1];
+  const lineColor=last<threshDry?'#e05454':last<threshWet?'#f0a500':'#2dd4c4';
+  const grad=chartCtx.createLinearGradient(0,pad.t,0,pad.t+cH);
+  grad.addColorStop(0,`rgba(${hexToRgb(lineColor)},.25)`);grad.addColorStop(1,`rgba(${hexToRgb(lineColor)},0)`);
+  chartCtx.beginPath();chartCtx.moveTo(pts[0].x,pts[0].y);
+  for(let i=1;i<pts.length;i++){const cpx=(pts[i-1].x+pts[i].x)/2;chartCtx.bezierCurveTo(cpx,pts[i-1].y,cpx,pts[i].y,pts[i].x,pts[i].y);}
+  chartCtx.lineTo(pts[pts.length-1].x,pad.t+cH);chartCtx.lineTo(pts[0].x,pad.t+cH);chartCtx.closePath();chartCtx.fillStyle=grad;chartCtx.fill();
+  chartCtx.beginPath();chartCtx.moveTo(pts[0].x,pts[0].y);
+  for(let i=1;i<pts.length;i++){const cpx=(pts[i-1].x+pts[i].x)/2;chartCtx.bezierCurveTo(cpx,pts[i-1].y,cpx,pts[i].y,pts[i].x,pts[i].y);}
+  chartCtx.strokeStyle=lineColor;chartCtx.lineWidth=2.5;chartCtx.shadowColor=lineColor;chartCtx.shadowBlur=8;chartCtx.stroke();chartCtx.shadowBlur=0;
+  pts.forEach((p,i)=>{const isLast=i===pts.length-1;chartCtx.beginPath();chartCtx.arc(p.x,p.y,isLast?5:3.5,0,Math.PI*2);chartCtx.fillStyle=lineColor;chartCtx.fill();chartCtx.beginPath();chartCtx.arc(p.x,p.y,isLast?2.5:1.5,0,Math.PI*2);chartCtx.fillStyle='#060f08';chartCtx.fill();if(isLast){chartCtx.fillStyle=lineColor;chartCtx.font='bold 11px JetBrains Mono,monospace';chartCtx.fillText(moistureHistory[i]+'%',p.x+8,p.y+4);}});
+}
+function hexToRgb(hex){const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);return `${r},${g},${b}`;}
+
+/* ══ LOG ══ */
+function addLog(color,text){const list=document.getElementById('logList');const time=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit'});const item=document.createElement('div');item.className='log-item';item.innerHTML=`<span class="log-time">${time}</span><div class="log-dot ${color}"></div><span class="log-text">${text}</span>`;list.prepend(item);while(list.children.length>25)list.removeChild(list.lastChild);}
+
+/* ══ TOAST ══ */
+let toastTimer;
+function showToast(msg,icon='✅'){const t=document.getElementById('toast');document.getElementById('toastMsg').textContent=msg;t.querySelector('.toast-icon').textContent=icon;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),3200);}
+
+/* ══ BLYNK ══ */
+let isFetching=false;
+function saveBlynkToken(){const tok=document.getElementById('blynkTokenInput').value.trim();if(!tok){showToast('Masukkan token terlebih dahulu','⚠️');return;}blynkToken=tok;localStorage.setItem('hs_blynk_token',tok);fetchBlynkData();}
+function saveBlynkFromModal(){const tok=document.getElementById('modalToken').value.trim();if(!tok){showToast('Token tidak boleh kosong','⚠️');return;}blynkToken=tok;document.getElementById('blynkTokenInput').value=tok;localStorage.setItem('hs_blynk_token',tok);closeBlynkModal();fetchBlynkData();}
+function openBlynkModal(){document.getElementById('modalToken').value=blynkToken;document.getElementById('blynkModal').classList.remove('hidden');}
+function closeBlynkModal(){document.getElementById('blynkModal').classList.add('hidden');}
+document.getElementById('blynkModal').addEventListener('click',function(e){if(e.target===this)closeBlynkModal();});
+
+async function blynkGet(pin,timeoutMs=8000){
+  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),timeoutMs);
+  try{const r=await fetch(`https://blynk.cloud/external/api/get?token=${blynkToken}&${pin}`,{signal:controller.signal});if(!r.ok)throw new Error('HTTP '+r.status);return r.text();}finally{clearTimeout(timer);}
+}
+async function blynkWrite(pin,val){try{await fetch(`https://blynk.cloud/external/api/update?token=${blynkToken}&${pin}=${val}`);}catch(e){}}
+
+async function fetchBlynkData(){
+  if(!blynkToken){simulateData();return;}
+  if(isFetching)return;
+  isFetching=true;
+  const btn=document.getElementById('refreshBtn');
+  btn.classList.add('spinning');
+  const badge=document.getElementById('blynkStatusBadge');
+  badge.className='blynk-status-text';
+  badge.innerHTML='<span class="blynk-loading"></span>';
+  try{
+    // Test connectivity with V0
+    let testResp;
+    try{
+      testResp=await blynkGet('V0');
+      pumpOn=parseInt(testResp)===1;
+      updatePumpUI();
+    }catch(e){
+      const isTimeout=e.name==='AbortError';
+      badge.className='blynk-status-text err';
+      badge.textContent=isTimeout?'✗ Timeout':'✗ Token Salah';
+      document.getElementById('connStatusText').textContent='Offline';
+      addLog('red',isTimeout?'Koneksi timeout — cek jaringan.':'Token Blynk tidak valid.');
+      showToast(isTimeout?'Timeout — cek koneksi internet':'Token tidak valid','❌');
+      return;
+    }
+    // Fetch all pins in parallel: V1–V9
+    const [mod,moist,temp,hum,dryV,wetV,tempV]=await Promise.all([
+      blynkGet('V1').catch(()=>null),
+      blynkGet('V2').catch(()=>null),
+      blynkGet('V3').catch(()=>null),
+      blynkGet('V4').catch(()=>null),
+      blynkGet('V7').catch(()=>null),
+      blynkGet('V8').catch(()=>null),
+      blynkGet('V9').catch(()=>null),
+    ]);
+
+    // V1 - mode
+    if(mod!==null){const nm=parseInt(mod)===1?'auto':'manual';if(nm!==mode)setMode(nm);}
+
+    // ⚡ V7, V8, V9 — Threshold sync from Blynk
+    let threshChanged=false;
+    if(dryV!==null&&!isNaN(parseInt(dryV))){const v=Math.max(5,Math.min(70,parseInt(dryV)));if(v!==threshDry){threshDry=v;document.getElementById('drySlider').value=v;threshChanged=true;}}
+    if(wetV!==null&&!isNaN(parseInt(wetV))){const v=Math.max(20,Math.min(95,parseInt(wetV)));if(v!==threshWet){threshWet=v;document.getElementById('wetSlider').value=v;threshChanged=true;}}
+    if(tempV!==null&&!isNaN(parseInt(tempV))){const v=Math.max(25,Math.min(60,parseInt(tempV)));if(v!==threshTempHi){threshTempHi=v;document.getElementById('tempHiSlider').value=v;threshChanged=true;}}
+    if(threshChanged){
+      refreshCalibUI();
+      addLog('teal',`⚡ Blynk sync — V7(Kering):${threshDry}% V8(Basah):${threshWet}% V9(Suhu):${threshTempHi}°C`);
+      flashBlynkSync();
+    }
+
+    // V2 moisture, V3 temp, V4 hum
+    const moistVal=moist!==null?parseFloat(moist):null;
+    const tempValN=temp !==null?parseFloat(temp) :null;
+    const humVal  =hum  !==null?parseFloat(hum)  :null;
+    if(moistVal!==null&&!isNaN(moistVal))setMoisture(moistVal);
+    if(tempValN!==null&&!isNaN(tempValN))setTemp(tempValN);
+    if(humVal  !==null&&!isNaN(humVal)  )setHumidity(humVal);
+
+    const active=[moistVal,tempValN,humVal].filter(v=>v!==null&&!isNaN(v)).length;
+    badge.className='blynk-status-text ok';
+    badge.textContent=active===3?'✓ Terhubung':`✓ ${active}/3 sensor`;
+    document.getElementById('connStatusText').textContent=active===3?'Online':'Parsial';
+    refreshCount++; document.getElementById('statRefreshCount').textContent=refreshCount;
+    addLog('green',`Blynk — 💧${pumpOn?'ON':'OFF'} 🌱${moistVal?.toFixed(0)??'--'}% 🌡️${tempValN?.toFixed(1)??'--'}°C 💨${humVal?.toFixed(0)??'--'}% | V7:${threshDry}% V8:${threshWet}% V9:${threshTempHi}°C`);
+    showToast(active===3?'Semua data diperbarui ✓':`Terhubung · ${active}/3 sensor aktif`);
+  }finally{btn.classList.remove('spinning');isFetching=false;}
+}
+
+/* ══ SIMULATE ══ */
+function simulateData(){
+  const moisture=Math.round(20+Math.random()*65);
+  const temp=20+Math.random()*25;
+  const hum=40+Math.random()*50;
+  setMoisture(moisture);setTemp(temp);setHumidity(hum);
+  refreshCount++; document.getElementById('statRefreshCount').textContent=refreshCount;
+  if(mode==='auto'){
+    const needsWater=moisture<threshDry;const tooHot=temp>=threshTempHi;
+    if((needsWater||tooHot)&&!pumpOn){
+      pumpOn=true;pumpCount++;updatePumpUI();document.getElementById('statPumpCount').textContent=pumpCount;
+      const reason=needsWater?`kelembaban < V7:${threshDry}%`:`suhu ≥ V9:${threshTempHi}°C`;
+      addLog('green',`Auto: Pompa ON (${reason}) 💧`);
+      setTimeout(()=>{pumpOn=false;updatePumpUI();addLog('amber','Auto: Pompa OFF (Timer 3 dtk) ⏱️');},3000);
+    }else if(moisture>=threshWet&&pumpOn){pumpOn=false;updatePumpUI();addLog('amber',`Auto: Pompa OFF — kelembaban ≥ V8:${threshWet}% ✓`);}
+  }
+  addLog('teal',`[Sim] 🌱${moisture}% 🌡️${temp.toFixed(1)}°C 💨${hum.toFixed(0)}%`);
+}
+
+setInterval(()=>{
+  if(!document.getElementById('dashboard').classList.contains('hidden')){
+    if(blynkToken)fetchBlynkData();else simulateData();
+  }
+},15000);
+</script>
+</body>
+</html>
